@@ -29,6 +29,7 @@ button{cursor:pointer;border:0;background:none}
 :focus-visible{outline:4px solid #8ccaff;outline-offset:3px}
 h1,h2,h3{margin:0;line-height:1.05}
 [hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);left:0;top:0}
 
 /* soft sky */
 #sky{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
@@ -291,12 +292,12 @@ background:radial-gradient(circle at 35% 30%,#ffffff80,transparent 40%),linear-g
  </div>
  <div class="hgrid">
   <div class="kid puff">
-   <div class="frame"><img id="hPhoto" alt="Student photo"></div>
+   <label class="frame" style="display:block;cursor:pointer" title="Tap to change the photo"><img id="hPhoto" alt="Student photo"><input type="file" accept="image/*" class="vh" id="photoIn2"></label>
    <div class="nm" id="hName">Student</div>
    <div class="cls">KG2 Fun Class · Age 4 to 5</div>
    <div class="field"><label for="nameIn">Student name</label><input id="nameIn" value="" placeholder="Type the name" autocomplete="off"></div>
-   <div class="field"><label class="btn ghost sm" for="photoIn" style="cursor:pointer;color:var(--ink)">Change photo</label>
-    <input id="photoIn" type="file" accept="image/*" hidden></div>
+   <div class="field"><label class="btn ghost sm" style="cursor:pointer;color:var(--ink);position:relative;overflow:hidden">Change photo<input id="photoIn" type="file" accept="image/*" class="vh"></label>
+    <div class="note" id="photoMsg" aria-live="polite"></div></div>
   </div>
   <div class="right">
    <div class="greet puff"><img id="tPhoto1" alt="Teacher Shahad"><div class="bub" id="greetTxt">Hello friend! Are you ready for the challenge?</div></div>
@@ -522,7 +523,15 @@ function renderHome(){
 $('subs').addEventListener('click',e=>{const b=e.target.closest('.sub');if(!b)return;const k=b.dataset.k;S.subs[k]=!S.subs[k];if(!Object.values(S.subs).some(Boolean))S.subs[k]=true;renderHome()});
 $('nameIn').addEventListener('input',e=>{S.name=e.target.value;$('hName').textContent=S.name||'Student';$('greetTxt').textContent=`Hello ${first()}! Are you ready for the challenge?`});
 $('secsIn').addEventListener('change',e=>S.secs=+e.target.value);
-$('photoIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,600/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);S.photo=c.toDataURL('image/jpeg',.85);renderHome()};im.src=r.result};r.readAsDataURL(f);e.target.value=''});
+async function loadPhoto(f){const msg=$('photoMsg');if(!f)return;msg.textContent='Loading photo…';
+ const draw=src=>{const W=src.naturalWidth||src.width,Hh=src.naturalHeight||src.height,k=Math.min(1,700/Math.max(W,Hh)),c=document.createElement('canvas');c.width=Math.round(W*k);c.height=Math.round(Hh*k);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.86)};
+ let url;try{let data;
+  try{url=URL.createObjectURL(f);const im=new Image();im.decoding='async';await new Promise((ok,no)=>{im.onload=ok;im.onerror=no;im.src=url});data=draw(im)}
+  catch(e1){if(!window.createImageBitmap)throw e1;const bm=await createImageBitmap(f);data=draw(bm)}
+  S.photo=data;renderHome();msg.textContent='Photo changed ✓'}
+ catch(e){msg.textContent='This photo could not be opened. Please choose a JPG or PNG photo, or take a screenshot of it and choose that.'}
+ finally{if(url)URL.revokeObjectURL(url);setTimeout(()=>{if(msg.textContent==='Photo changed ✓')msg.textContent=''},2500)}}
+for(const id of ['photoIn','photoIn2'])$(id).addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];await loadPhoto(f);e.target.value=''});
 $('startBtn').addEventListener('click',()=>{S.res={};S.sug={};S.idx=0;S.tab='c';startTest()});
 $('histBtn').addEventListener('click',()=>$('hist').hidden=false);$('histClose').addEventListener('click',()=>$('hist').hidden=true);
 $('copyAll').addEventListener('click',()=>copy(['Student\tDate\tEnglish\tMath\tScience\tTotal',...hist.map(h=>[h.name,h.date,h.en??'',h.ma??'',h.sc??'',h.total+'/'+h.max].join('\t'))].join('\n'),$('copyAll')));
