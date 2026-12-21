@@ -27,6 +27,7 @@ button{cursor:pointer;border:0;background:none}
 :focus-visible{outline:4px solid #8ccaff;outline-offset:3px}
 h1,h2,h3{margin:0;line-height:1.15}
 [hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none;left:0;top:0}
 .qt{font-family:var(--qf);font-weight:400}
 
 /* soft sky */
@@ -365,8 +366,8 @@ background:radial-gradient(circle at 35% 30%,#ffffff80,transparent 40%),linear-g
    <div class="field"><label for="nameIn" id="nameLab">اسم الطفل</label><input id="nameIn" autocomplete="off" placeholder="اكتبي الاسم هنا"></div>
    <div class="krow">
     <div class="seg" role="group" aria-label="ولد أو بنت"><button id="gBoy" aria-pressed="false">ولد</button><button id="gGirl" aria-pressed="true">بنت</button></div>
-    <label class="btn ghost sm" for="photoIn" style="cursor:pointer;color:var(--ink)">تغيير الصورة</label>
-    <input id="photoIn" type="file" accept="image/*" hidden>
+    <button class="btn ghost sm" id="photoBtn" type="button">تغيير الصورة</button>
+    <input id="photoIn" class="vh" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
    </div>
   </div>
   <div class="right">
@@ -398,7 +399,7 @@ background:radial-gradient(circle at 35% 30%,#ffffff80,transparent 40%),linear-g
    <div>
     <div class="field" style="margin:0"><label for="tNameIn">اسم المعلمة</label><input id="tNameIn" autocomplete="off"></div>
     <div class="field"><label for="clsIn">اسم الفصل</label><input id="clsIn" autocomplete="off"></div>
-    <div class="krow" style="justify-content:flex-start"><label class="btn ghost sm" for="tPhotoIn" style="cursor:pointer;color:var(--ink)">تغيير صورة المعلمة</label><input id="tPhotoIn" type="file" accept="image/*" hidden><button class="btn ghost sm" id="tPhotoReset">الصورة الأصلية</button></div>
+    <div class="krow" style="justify-content:flex-start"><button class="btn ghost sm" id="tPhotoBtn" type="button">تغيير صورة المعلمة</button><input id="tPhotoIn" class="vh" type="file" accept="image/*" tabindex="-1" aria-hidden="true"><button class="btn ghost sm" id="tPhotoReset">الصورة الأصلية</button></div>
    </div>
   </div>
   <p class="vnote">تُحفظ هذه الإعدادات والنتائج على هذا الجهاز فقط.</p>
@@ -595,9 +596,14 @@ $('subs').addEventListener('click',e=>{const b=e.target.closest('.sub');if(!b)re
 $('nameIn').addEventListener('input',e=>{S.name=e.target.value;$('hName').textContent=S.name||G('اسم الطفل','اسم الطفلة');$('greetTxt').textContent=greet()});
 $('gBoy').addEventListener('click',()=>{S.girl=false;renderHome()});$('gGirl').addEventListener('click',()=>{S.girl=true;renderHome()});
 $('secsIn').addEventListener('change',e=>{S.secs=+e.target.value;saveSet()});
-function readPhoto(f,size,done){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,size/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);done(c.toDataURL('image/jpeg',.85))};im.src=r.result};r.readAsDataURL(f)}
-$('photoIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;readPhoto(f,600,d=>{S.photo=d;renderHome()});e.target.value=''});
-$('tPhotoIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;readPhoto(f,400,d=>{S.tphoto=d;saveSet();renderSet();renderHome()});e.target.value=''});
+/* photo change: the input stays in the page (not display:none) and is opened by the button, which iPhone Safari needs; the file is read before the input is cleared */
+function readPhoto(f,size,done,inp){const url=URL.createObjectURL(f),im=new Image();
+ const fin=()=>{URL.revokeObjectURL(url);inp.value=''};
+ im.onload=()=>{try{const c=document.createElement('canvas'),k=Math.min(1,size/Math.max(im.naturalWidth,im.naturalHeight));c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);done(c.toDataURL('image/jpeg',.85));sfx.ok()}catch(e){pop('تعذّر فتح الصورة')}fin()};
+ im.onerror=()=>{fin();pop('تعذّر فتح الصورة، جرّبي صورة أخرى')};im.src=url}
+$('photoBtn').addEventListener('click',()=>$('photoIn').click());$('tPhotoBtn').addEventListener('click',()=>$('tPhotoIn').click());
+$('photoIn').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;readPhoto(f,600,d=>{S.photo=d;renderHome()},e.target)});
+$('tPhotoIn').addEventListener('change',e=>{const f=e.target.files&&e.target.files[0];if(!f)return;readPhoto(f,400,d=>{S.tphoto=d;saveSet();renderSet();renderHome()},e.target)});
 $('tPhotoReset').addEventListener('click',()=>{S.tphoto=null;saveSet();renderSet();renderHome()});
 $('tNameIn').addEventListener('input',e=>{S.tname=e.target.value;saveSet();renderHome()});
 $('clsIn').addEventListener('input',e=>{S.cls=e.target.value;saveSet();renderHome()});
